@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { INITIAL_RADIO_STATE, RadioChannel } from './types';
 import { PixelRadio } from './components/PixelRadio';
 import { DiscoLights } from './components/DiscoLights';
+import { DJMixer, AudioParams } from './components/DJMixer';
 import { audioService } from './services/audioService';
 
 // Real US/International Radio Streams (CORS friendly where possible)
@@ -28,6 +29,35 @@ const App: React.FC = () => {
   const [volume, setVolume] = useState(INITIAL_RADIO_STATE.volume);
   const [channel, setChannel] = useState(INITIAL_RADIO_STATE.channel);
   const [displayText, setDisplayText] = useState(INITIAL_RADIO_STATE.currentText);
+  
+  // Expanded Audio Params State
+  const [audioParams, setAudioParams] = useState<AudioParams>({
+      // DYN
+      inputGain: 1,
+      compThreshold: 1, // 0-1 scale (mapped to -60 to 0 dB)
+      compRatio: 0, // 0-1 scale (mapped to 1:1 to 20:1)
+      // TONE
+      drive: 0,
+      clip: 0,
+      hpf: 0,
+      // MOD
+      chorus: 0,
+      phaser: 0,
+      wobble: 0,
+      // SPACE
+      lpf: 1, // Start Open
+      delay: 0,
+      reverb: 0
+  });
+
+  // Update Audio Service Effects when state changes
+  useEffect(() => {
+      audioService.updateParams(audioParams);
+  }, [audioParams]);
+
+  const handleParamChange = (key: keyof AudioParams, value: number) => {
+      setAudioParams(prev => ({ ...prev, [key]: value }));
+  };
 
   // Effect to handle initial power on or channel changes
   useEffect(() => {
@@ -55,8 +85,6 @@ const App: React.FC = () => {
       audioService.stopAll();
     }
 
-    // Cleanup: If user switches channel or turns off before tuning finishes,
-    // clear the timeout so we don't play the wrong station or play when off.
     return () => {
       clearTimeout(tuningTimeout);
     };
@@ -133,7 +161,6 @@ const App: React.FC = () => {
           </div>
 
           {/* The Radio (Centered & Grounded) */}
-          {/* Translate Y pushes it down to overlap the desk slightly for depth. Reduced to 8% for larger radio. */}
           <div className="relative z-20 translate-y-[8%] scale-75 md:scale-100 origin-bottom">
              <PixelRadio
                isOn={isOn}
@@ -148,7 +175,7 @@ const App: React.FC = () => {
       </div>
 
       {/* --- Lower Section: The Desk --- */}
-      <div className="h-[30vh] md:h-[35vh] w-full relative z-10 bg-[#2d1b15] shadow-[0_-25px_50px_rgba(0,0,0,1)]">
+      <div className="h-[35vh] w-full relative z-10 bg-[#2d1b15] shadow-[0_-25px_50px_rgba(0,0,0,1)]">
           {/* Desk Edge (Bevel) */}
           <div className="w-full h-3 bg-[#4a2c23] border-t border-[#6d4c41] shadow-sm relative z-20" />
           
@@ -162,6 +189,16 @@ const App: React.FC = () => {
           
           {/* Desk Gradient (Depth) */}
           <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-[#2d1b15]/80 to-[#1a0f0c] z-10" />
+
+          {/* --- DESK ITEMS --- */}
+          <div className="relative w-full h-full max-w-7xl mx-auto">
+              
+              {/* DJ Mixer - Centered on Desk, Block Layout */}
+              <div className="absolute bottom-2 md:bottom-4 left-1/2 transform -translate-x-1/2 z-30 w-[95%] max-w-[800px]">
+                 <DJMixer params={audioParams} onChange={handleParamChange} />
+              </div>
+
+          </div>
       </div>
 
     </div>
